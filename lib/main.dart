@@ -1,8 +1,12 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 
-import 'package:material_ui/material_ui.dart';
-import 'theme/app_theme.dart';
+import 'database/seed_data.dart';
+import 'screens/home_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SeedData.ensureLoaded();
   runApp(const NamaaApp());
 }
 
@@ -11,15 +15,10 @@ class NamaaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const MaterialApp(
       title: 'Namaa',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme(),
-      home: const Scaffold(
-        body: Center(
-          child: Text('Namaa'),
-        ),
-      ),
+      home: HomeScreen(),
     );
   }
 }
