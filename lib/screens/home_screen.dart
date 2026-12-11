@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../models/recycling_project.dart';
+import 'environmental_impact_screen.dart';
 import 'material_matcher_screen.dart';
+import 'my_projects_screen.dart';
 import 'projects_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -60,6 +62,26 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ProjectsScreen()),
+    );
+    if (!mounted) return;
+    setState(() => _navIndex = 0);
+    await _loadData();
+  }
+
+  Future<void> _openMyProjects() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const MyProjectsScreen()),
+    );
+    if (!mounted) return;
+    setState(() => _navIndex = 0);
+    await _loadData();
+  }
+
+  Future<void> _openImpact() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const EnvironmentalImpactScreen()),
     );
     if (!mounted) return;
     setState(() => _navIndex = 0);
@@ -181,30 +203,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (index == 1) {
       _openProjects();
     } else if (index == 2) {
-      // TODO (Team): Replace with Navigator.push to MyProjectsScreen (In Progress, Completed, Favorites)
-      // and call await _loadData() upon return.
-      _openSectionSheet(
-        title: 'My Projects',
-        description: 'Track your active and completed recycling builds.',
-        icon: Icons.folder_special_outlined,
-        accent: const Color(0xFF9C7248),
-        details: [
-          'In progress projects: ${_inProgress.length}',
-          'Completed projects: ${_completed.length}',
-        ],
-      );
+      _openMyProjects();
     } else if (index == 3) {
-      // Per User Flow: EnvironmentalImpactScreen opens from "View Impact" on completed projects.
-      _openSectionSheet(
-        title: 'Environmental Impact',
-        description: 'See how your reuse supports sustainability.',
-        icon: Icons.eco_outlined,
-        accent: const Color(0xFF647849),
-        details: [
-          'Total Green Points earned: $_points',
-          'Completed projects contributing: ${_completed.length}',
-        ],
-      );
+      _openImpact();
     }
   }
 
