@@ -4,6 +4,7 @@ import '../database/database_helper.dart';
 import '../models/material.dart' as model;
 import '../models/project_material.dart';
 import '../models/recycling_project.dart';
+import 'project_details_screen.dart';
 
 class MaterialMatcherScreen extends StatefulWidget {
   const MaterialMatcherScreen({super.key});
@@ -18,57 +19,10 @@ class _MaterialMatcherScreenState extends State<MaterialMatcherScreen> {
   bool _isLoading = true;
   bool _hasSearched = false;
 
-  final Map<String, _MatcherMaterialItem> _selectedItems = {
-    'Plastic Bottles': const _MatcherMaterialItem(
-      id: 1,
-      name: 'Plastic Bottles',
-      category: 'Bottle / PET',
-      quantity: 4,
-      icon: Icons.local_drink_outlined,
-      imagePath: 'assets/images/plastic_bottles.jpg',
-    ),
-    'Cardboard': const _MatcherMaterialItem(
-      id: 2,
-      name: 'Cardboard',
-      category: 'Box / Carton',
-      quantity: 2,
-      icon: Icons.inventory_2_outlined,
-      imagePath: 'assets/images/cardboard_box.jpg',
-    ),
-  };
+  final Map<String, _MatcherMaterialItem> _selectedItems = {};
 
-  final List<_MatcherMaterialItem> _catalog = const [
-    _MatcherMaterialItem(
-      id: 1,
-      name: 'Plastic Bottles',
-      category: 'Bottle / PET',
-      quantity: 1,
-      icon: Icons.local_drink_outlined,
-      imagePath: 'assets/images/plastic_bottles.jpg',
-    ),
-    _MatcherMaterialItem(
-      id: 2,
-      name: 'Cardboard',
-      category: 'Box / Carton',
-      quantity: 1,
-      icon: Icons.inventory_2_outlined,
-      imagePath: 'assets/images/cardboard_box.jpg',
-    ),
-    _MatcherMaterialItem(
-      id: 3,
-      name: 'Glass Jars',
-      category: 'Glass / Container',
-      quantity: 1,
-      icon: Icons.spa_outlined,
-    ),
-    _MatcherMaterialItem(
-      id: 4,
-      name: 'Tin Cans',
-      category: 'Metal / Can',
-      quantity: 1,
-      icon: Icons.delete_outline,
-    ),
-  ];
+  // Materials come from SQLite (see _showAddMaterialSheet).
+  final List<_MatcherMaterialItem> _catalog = const [];
 
   List<model.Material> _dbMaterials = [];
   List<ProjectMaterial> _dbProjectMaterials = [];
@@ -87,8 +41,12 @@ class _MaterialMatcherScreenState extends State<MaterialMatcherScreen> {
       final materials = await _db.getAllMaterials().timeout(t);
       final pm = await _db.getAllProjectMaterials().timeout(t);
       final projects = await _db.getAllProjects().timeout(t);
+      final favorites = await _db.getFavoriteProjects().timeout(t);
       if (!mounted) return;
       setState(() {
+        _favoriteIds
+          ..clear()
+          ..addAll(favorites.map((p) => p.projectId!));
         _dbMaterials = materials;
         _dbProjectMaterials = pm;
         _dbProjects = projects;
@@ -129,22 +87,6 @@ class _MaterialMatcherScreenState extends State<MaterialMatcherScreen> {
     if (lower.contains('cardboard') ||
         lower.contains('box') ||
         lower.contains('carton')) {
-      return 'assets/images/cardboard_box.jpg';
-    }
-    return null;
-  }
-
-  String? _resolveProjectImage(String title) {
-    final lower = title.toLowerCase();
-    if (lower.contains('desk') ||
-        lower.contains('organizer') ||
-        lower.contains('tray')) {
-      return 'assets/images/desk_organizer.jpg';
-    }
-    if (lower.contains('planter')) {
-      return 'assets/images/plastic_bottles.jpg';
-    }
-    if (lower.contains('lantern')) {
       return 'assets/images/cardboard_box.jpg';
     }
     return null;
@@ -300,146 +242,51 @@ class _MaterialMatcherScreenState extends State<MaterialMatcherScreen> {
   List<_RecommendedProjectItem> get _recommendedProjects {
     if (_selectedItems.isEmpty) return [];
 
-    final selectedNames =
-    _selectedItems.keys.map((e) => e.toLowerCase()).toSet();
+    // material_id -> quantity the user has
+    final available = <int, double>{
+      for (final item in _selectedItems.values) item.id: item.quantity.toDouble(),
+    };
 
-    final dbMatchedIds = _dbProjectMaterials
-        .where((pm) {
-      final mat = _dbMaterials.where((m) => m.materialId == pm.materialId);
-      if (mat.isEmpty) return false;
-      return selectedNames.contains(mat.first.name.toLowerCase());
-    })
-        .map((pm) => pm.projectId)
-        .toSet();
+    // project_id -> its required materials
+    final requirements = <int, List<ProjectMaterial>>{};
+    for (final pm in _dbProjectMaterials) {
+      requirements.putIfAbsent(pm.projectId, () => []).add(pm);
+    }
 
-    final fromDb = _dbProjects
-        .where((p) => p.projectId != null && dbMatchedIds.contains(p.projectId))
+    // Same rule as services/material_matcher.dart: the user must have every
+    // required material in at least the required quantity.
+    return _dbProjects
+        .where((p) {
+          final req = requirements[p.projectId];
+          if (req == null || req.isEmpty) return false;
+          return req.every(
+              (pm) => (available[pm.materialId] ?? 0) >= pm.requiredQuantity);
+        })
         .map(
           (p) => _RecommendedProjectItem(
-        id: p.projectId!,
-        title: p.title,
-        materials: _selectedItems.keys.take(2).toList(),
-        durationText: p.estimatedTimeText,
-        difficulty: p.projectType,
-        icon: Icons.eco,
-        imagePath: _resolveProjectImage(p.title),
-      ),
-    )
+            id: p.projectId!,
+            title: p.title,
+            materials: requirements[p.projectId]!
+                .map((pm) => '${pm.materialName ?? 'Material'} ×${pm.quantityText}')
+                .toList(),
+            durationText: p.estimatedTimeText,
+            difficulty: p.projectType,
+            icon: Icons.eco,
+            imagePath: p.imagePath,
+          ),
+        )
         .toList();
-
-    if (fromDb.isNotEmpty) return fromDb;
-
-    const sampleProjects = <_RecommendedProjectItem>[
-      _RecommendedProjectItem(
-        id: 101,
-        title: 'Desk Organizer',
-        materials: ['Plastic Bottles', 'Cardboard'],
-        durationText: '30 min',
-        difficulty: 'Easy',
-        icon: Icons.edit_note_outlined,
-        imagePath: 'assets/images/desk_organizer.jpg',
-      ),
-      _RecommendedProjectItem(
-        id: 102,
-        title: 'Decorative Lantern',
-        materials: ['Cardboard'],
-        durationText: '45 min',
-        difficulty: 'Medium',
-        icon: Icons.lightbulb_outline,
-        imagePath: 'assets/images/cardboard_box.jpg',
-      ),
-      _RecommendedProjectItem(
-        id: 103,
-        title: 'Self-Watering Planter',
-        materials: ['Plastic Bottles'],
-        durationText: '20 min',
-        difficulty: 'Easy',
-        icon: Icons.yard_outlined,
-        imagePath: 'assets/images/plastic_bottles.jpg',
-      ),
-    ];
-
-    final filtered = sampleProjects
-        .where(
-          (proj) => proj.materials.any(
-            (mat) => selectedNames.contains(mat.toLowerCase()),
-      ),
-    )
-        .toList();
-
-    return filtered.isEmpty ? sampleProjects : filtered;
   }
 
-  void _openProjectSheet(_RecommendedProjectItem proj) {
-    // TODO (Team): Navigate directly to ProjectDetailsScreen passing the selected project
-    // instead of opening this temporary preview sheet.
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFFF7F4EB),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _buildSquareThumb(
-                  size: 64,
-                  radius: 14,
-                  fallbackIcon: proj.icon,
-                  imagePath: proj.imagePath,
-                  iconSize: 28,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    proj.title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1F2815),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Duration: ${proj.durationText} • Level: ${proj.difficulty}',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF4F6636),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Materials: ${proj.materials.join(' • ')}',
-              style: const TextStyle(fontSize: 14, color: Color(0xFF474F3E)),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F6636),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Done'),
-              ),
-            ),
-          ],
-        ),
+  Future<void> _openProjectSheet(_RecommendedProjectItem proj) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProjectDetailsScreen(projectId: proj.id),
       ),
     );
+    if (!mounted) return;
+    await _loadData(); // favorite / start may have changed
   }
 
   Widget _leafShape({
@@ -1010,14 +857,14 @@ class _MaterialMatcherScreenState extends State<MaterialMatcherScreen> {
                               Column(
                                 children: [
                                   InkWell(
-                                    onTap: () {
-                                      // TODO (Team): Sync favorite toggle with SQLite / MyProjectsScreen Favorites tab.
+                                    onTap: () async {
+                                      final fav =
+                                          await _db.toggleFavorite(proj.id);
+                                      if (!mounted) return;
                                       setState(() {
-                                        if (isFav) {
-                                          _favoriteIds.remove(proj.id);
-                                        } else {
-                                          _favoriteIds.add(proj.id);
-                                        }
+                                        fav
+                                            ? _favoriteIds.add(proj.id)
+                                            : _favoriteIds.remove(proj.id);
                                       });
                                     },
                                     child: Icon(

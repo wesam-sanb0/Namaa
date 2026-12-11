@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../models/recycling_project.dart';
 import 'material_matcher_screen.dart';
+import 'projects_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -49,6 +50,16 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const MaterialMatcherScreen()),
+    );
+    if (!mounted) return;
+    setState(() => _navIndex = 0);
+    await _loadData();
+  }
+
+  Future<void> _openProjects() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProjectsScreen()),
     );
     if (!mounted) return;
     setState(() => _navIndex = 0);
@@ -168,20 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (index == 1) {
-      // TODO (Team): Replace with Navigator.push to ProjectsScreen (Recycling, Reuse, Arts & Crafts)
-      // instead of routing to MaterialMatcherScreen.
-      _openSectionSheet(
-        title: 'Explore Projects',
-        description:
-        'Browse creative ideas by category: Recycling, Reuse, Arts & Crafts.',
-        icon: Icons.lightbulb_outline,
-        accent: const Color(0xFF6B7B4E),
-        details: const [
-          'Pending team integration: ProjectsScreen',
-          'Temporary fallback: open Material Matcher',
-        ],
-        openMatcherAfter: true,
-      );
+      _openProjects();
     } else if (index == 2) {
       // TODO (Team): Replace with Navigator.push to MyProjectsScreen (In Progress, Completed, Favorites)
       // and call await _loadData() upon return.

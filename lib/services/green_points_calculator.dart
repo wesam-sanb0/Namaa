@@ -4,7 +4,13 @@ import '../models/user_project.dart';
 
 class GreenPointsCalculator {
   // App reward weights per catalog unit. These are gamification values.
-  static const pointsPerUnit = {'Plastic': 5, 'Paper': 3};
+  static const pointsPerUnit = {
+    'Plastic': 5,
+    'Paper': 3,
+    'Glass': 4,
+    'Fabric': 4,
+    'Metal': 4,
+  };
   static const progressGoal = 20;
 
   int calculate(Iterable<ProjectMaterial> materials) {
