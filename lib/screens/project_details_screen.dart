@@ -279,7 +279,7 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
               : Column(
                   children: [
                     for (var i = 0; i < p.steps.length; i++)
-                      _stepTile(p.steps[i], isLast: i == p.steps.length - 1),
+                      _stepTile(p.steps[i], isLast: i == p.steps.length - 1, showImage: p.title == 'Jar Candle Lantern'),
                   ],
                 ),
         ),
@@ -392,6 +392,12 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
   }
 
   Widget _materialTile(ProjectMaterial m) {
+    const images = {
+      'Plastic Bottle': 'plastic_bottles.png',
+      'Cardboard Box': 'cardboard.png',
+      'Glass Jar': 'glass_jar.png',
+    };
+    final image = images[m.materialName];
     return Container(
       width: 96,
       padding: const EdgeInsets.all(8),
@@ -402,8 +408,12 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Icon(Icons.recycling_rounded,
-              size: 28, color: AppColors.primary),
+          if (image != null)
+            Image.asset('assets/images/$image',
+                width: 65, height: 45, fit: BoxFit.contain)
+          else
+            const Icon(Icons.recycling_rounded,
+                size: 28, color: AppColors.primary),
           Text(
             m.materialName ?? 'Material',
             maxLines: 2,
@@ -431,7 +441,13 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
     );
   }
 
-  Widget _stepTile(ProjectStep s, {required bool isLast}) {
+  Widget _stepTile(ProjectStep s, {required bool isLast, bool showImage = false}) {
+    const images = [
+      'step_prepare.png',
+      'step_wrap.png',
+      'step_design.png',
+      'step_lights.png',
+    ];
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -465,8 +481,26 @@ class _ProjectDetailsScreenState extends State<ProjectDetailsScreen> {
                 color: AppColors.selected,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(s.stepDescription,
-                  style: const TextStyle(fontSize: 13, color: AppColors.text)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(s.stepDescription,
+                        style: const TextStyle(fontSize: 13, color: AppColors.text)),
+                  ),
+                  if (showImage && s.stepNumber >= 1 && s.stepNumber <= 4) ...[
+                    const SizedBox(width: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        'assets/images/${images[s.stepNumber - 1]}',
+                        width: 65,
+                        height: 65,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],

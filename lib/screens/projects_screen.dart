@@ -150,19 +150,40 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Explore Projects',
-                      style: textTheme.headlineLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Creative ideas to reuse your materials.',
-                      style: textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.unselected),
-                    ),
+                    Row(
+  children: [
+    Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Explore Projects',
+            style: textTheme.headlineLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Creative ideas to reuse your materials.',
+            style: textTheme.bodyMedium
+                ?.copyWith(color: AppColors.unselected),
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(width: 12),
+    ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Image.asset(
+        'assets/images/projects_banner.png',
+        width: 110,
+        height: 100,
+        fit: BoxFit.cover,
+      ),
+    ),
+  ],
+),
                     const SizedBox(height: 16),
 
                     // Search

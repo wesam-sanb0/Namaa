@@ -81,13 +81,14 @@ class _MaterialMatcherScreenState extends State<MaterialMatcherScreen> {
 
   String? _resolveMaterialImage(String name) {
     final lower = name.toLowerCase();
+    if (lower.contains('glass jar')) return 'assets/images/glass_jar.png';
     if (lower.contains('bottle') || lower.contains('plastic')) {
-      return 'assets/images/plastic_bottles.jpg';
+      return 'assets/images/plastic_bottles.png';
     }
     if (lower.contains('cardboard') ||
         lower.contains('box') ||
         lower.contains('carton')) {
-      return 'assets/images/cardboard_box.jpg';
+      return 'assets/images/cardboard.png';
     }
     return null;
   }
@@ -429,20 +430,12 @@ class _MaterialMatcherScreenState extends State<MaterialMatcherScreen> {
                         color: const Color(0xFFEDE7DA),
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.inventory_2_outlined,
-                            size: 34,
-                            color: Color(0xFF9C7248),
-                          ),
-                          Icon(
-                            Icons.recycling,
-                            size: 20,
-                            color: Color(0xFF4F6636),
-                          ),
-                        ],
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.asset(
+                          'assets/images/materials_banner.png',
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14),

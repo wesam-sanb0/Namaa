@@ -140,7 +140,7 @@ class SeedData {
         title: 'Hanging Bottle Planter',
         description:
             'Turn empty plastic bottles into hanging planters for herbs or small plants.',
-        imagePath: 'assets/images/hanging_planter.jpg',
+        imagePath: 'assets/images/hanging_planter.png',
         projectType: ProjectType.reuse,
         estimatedTimeMinutes: 30,
         videoUrl: _youtube('DIY hanging plastic bottle planter'),
@@ -176,7 +176,7 @@ class SeedData {
         title: 'Cardboard Desk Organizer',
         description:
             'Build a desk organizer for pens and tools from a cardboard box and paper rolls.',
-        imagePath: 'assets/images/desk_organizer.jpg',
+        imagePath: 'assets/images/cardboard_organizer.png',
         projectType: ProjectType.recycling,
         estimatedTimeMinutes: 40,
         videoUrl: _youtube('DIY cardboard desk organizer'),
@@ -194,7 +194,7 @@ class SeedData {
         title: 'Jar Candle Lantern',
         description:
             'Turn a used glass jar into a beautiful lantern for your room or garden.',
-        imagePath: 'assets/images/jar_lantern.jpg',
+        imagePath: 'assets/images/jar_lantern.png',
         projectType: ProjectType.artsAndCrafts,
         estimatedTimeMinutes: 30,
         videoUrl: _youtube('DIY mason jar lantern'),
@@ -301,3 +301,4 @@ class _SeedProject {
   _SeedProject(this.project, Map<String, num> materials, this.steps)
       : materials = materials.map((k, v) => MapEntry(k, v.toDouble()));
 }
+

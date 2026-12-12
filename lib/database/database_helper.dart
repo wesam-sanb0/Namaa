@@ -23,7 +23,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'namaa.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 3;
 
   /// Set in tests to `inMemoryDatabasePath`.
   static String? pathOverride;
@@ -56,6 +56,25 @@ class DatabaseHelper {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 3) {
+          const images = {
+            'hanging_planter.jpg': 'hanging_planter.png',
+            'desk_organizer.jpg': 'cardboard_organizer.png',
+            'desk_organizer.png': 'cardboard_organizer.png',
+            'jar_lantern.jpg': 'jar_lantern.png',
+            'tote_bag.png': 'tshirt_tote.jpg',
+          };
+          for (final entry in images.entries) {
+            await db.update(
+              tableProjects,
+              {'image_path': 'assets/images/${entry.value}'},
+              where: 'image_path = ?',
+              whereArgs: ['assets/images/${entry.key}'],
+            );
+          }
+        }
+      },
     );
   }
 

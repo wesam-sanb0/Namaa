@@ -21,7 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<RecyclingProject> _inProgress = [];
   List<RecyclingProject> _completed = [];
 
-  static const String _heroImagePath = 'assets/images/hero_banner.jpg';
+  static const String _heroImagePath = 'assets/images/home_banner.png';
 
   @override
   void initState() {
