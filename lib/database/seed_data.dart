@@ -12,48 +12,81 @@ import 'database_helper.dart';
 /// If an image is missing, the screens show an icon instead.
 class SeedData {
   static Future<void> ensureLoaded() async {
-    final db = DatabaseHelper.instance;
-    if (!await db.isEmpty()) return;
-
-    // ---------------------------------------------------------------- materials
-    final ids = <String, int>{};
-    for (final m in _materials) {
-      ids[m.name] = await db.insertMaterial(m);
-    }
-
-    // ----------------------------------------------------- environmental impact
-    for (final e in _impacts) {
-      await db.insertEnvironmentalImpact(
-        materialId: ids[e.material]!,
-        environmentalHarm: e.harm,
-        environmentalBenefits: e.benefits,
-        statistics: e.statistics,
-        sourceUrl: e.sourceUrl,
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final projects = await txn.query(
+        DatabaseHelper.tableProjects,
+        columns: ['project_id'],
+        limit: 1,
       );
-    }
+      if (projects.isNotEmpty) return;
 
-    // --------------------------------------------- projects, materials, steps
-    for (final p in _projects) {
-      final projectId = await db.insertProject(p.project);
-      for (final entry in p.materials.entries) {
-        await db.insertProjectMaterial(ProjectMaterial(
-          projectId: projectId,
-          materialId: ids[entry.key]!,
-          requiredQuantity: entry.value,
-        ));
+      final ids = <String, int>{};
+      for (final material in _materials) {
+        final existing = await txn.query(
+          DatabaseHelper.tableMaterials,
+          columns: ['material_id'],
+          where: 'name = ? AND type = ? AND measurement_unit = ?',
+          whereArgs: [material.name, material.type, material.measurementUnit],
+          limit: 1,
+        );
+        ids[material.name] = existing.isEmpty
+            ? await txn.insert(DatabaseHelper.tableMaterials, material.toMap())
+            : existing.first['material_id'] as int;
       }
-      for (var i = 0; i < p.steps.length; i++) {
-        await db.insertProjectStep(ProjectStep(
-          projectId: projectId,
-          stepNumber: i + 1,
-          stepDescription: p.steps[i],
-        ));
+
+      final batch = txn.batch();
+      for (final impact in _impacts) {
+        final values = {
+          'environmental_harm': impact.harm,
+          'environmental_benefits': impact.benefits,
+          'statistics': impact.statistics,
+          'source_url': impact.sourceUrl,
+        };
+        final materialId = ids[impact.material]!;
+        final updated = await txn.update(
+          DatabaseHelper.tableEnvironmentalImpact,
+          values,
+          where: 'material_id = ?',
+          whereArgs: [materialId],
+        );
+        if (updated == 0) {
+          batch.insert(DatabaseHelper.tableEnvironmentalImpact, {
+            'material_id': materialId,
+            ...values,
+          });
+        }
       }
-    }
+
+      for (final seed in _projects) {
+        final projectId = await txn.insert(
+          DatabaseHelper.tableProjects,
+          seed.project.toMap(),
+        );
+        for (final entry in seed.materials.entries) {
+          batch.insert(
+            DatabaseHelper.tableProjectMaterials,
+            ProjectMaterial(
+              projectId: projectId,
+              materialId: ids[entry.key]!,
+              requiredQuantity: entry.value,
+            ).toMap(),
+          );
+        }
+        for (final (index, step) in seed.steps.indexed) {
+          batch.insert(
+            DatabaseHelper.tableProjectSteps,
+            ProjectStep(
+              projectId: projectId,
+              stepNumber: index + 1,
+              stepDescription: step,
+            ).toMap(),
+          );
+        }
+      }
+      await batch.commit(noResult: true);
+    });
   }
-
-  static String _youtube(String query) =>
-      'https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent(query)}';
 
   // ===========================================================================
   // Materials
@@ -65,7 +98,7 @@ class SeedData {
     model.Material(name: 'Cardboard Box', type: 'Paper', measurementUnit: 'piece'),
     model.Material(name: 'Toilet Paper Roll', type: 'Paper', measurementUnit: 'piece'),
     model.Material(name: 'Newspaper', type: 'Paper', measurementUnit: 'sheet'),
-    model.Material(name: 'Old T-Shirt', type: 'Fabric', measurementUnit: 'piece'),
+    model.Material(name: 'Old Jeans', type: 'Fabric', measurementUnit: 'piece'),
     model.Material(name: 'Tin Can', type: 'Metal', measurementUnit: 'piece'),
   ];
 
@@ -116,9 +149,9 @@ class SeedData {
       'https://www.epa.gov/facts-and-figures-about-materials-waste-and-recycling/paper-and-paperboard-material-specific-data',
     ),
     _Impact(
-      'Old T-Shirt',
+      'Old Jeans',
       'Textile production uses large amounts of water and energy, and most discarded clothes end up in landfills or are burned.',
-      'Reusing an old T-shirt keeps textiles out of landfills and saves the water and energy needed to make a new product.',
+      'Reusing old jeans keeps textiles out of landfills and saves the water and energy needed to make a new product.',
       'About 17 million tons of textile waste were generated in the U.S. in 2018, and only about 15% was recycled.',
       'https://www.epa.gov/facts-and-figures-about-materials-waste-and-recycling/textiles-material-specific-data',
     ),
@@ -137,146 +170,98 @@ class SeedData {
   static final _projects = <_SeedProject>[
     _SeedProject(
       RecyclingProject(
-        title: 'Hanging Bottle Planter',
-        description:
-            'Turn empty plastic bottles into hanging planters for herbs or small plants.',
+        title: 'Hanging Planter',
+        description: 'Turn two plastic bottles into hanging planters.',
         imagePath: 'assets/images/hanging_planter.jpg',
         projectType: ProjectType.reuse,
         estimatedTimeMinutes: 30,
-        videoUrl: _youtube('DIY hanging plastic bottle planter'),
+        videoUrl: 'https://www.youtube.com/watch?v=nMjNSSKDMyU',
       ),
       {'Plastic Bottle': 2},
       [
-        'Clean the bottles and remove the labels.',
-        'Cut an opening on the side of each bottle.',
-        'Make small drainage holes in the bottom and two holes at the top for the string.',
-        'Add soil and plants, then hang the bottles with string.',
+        'Wash the bottles and remove the labels.',
+        'Cut a planting opening in each bottle and add drainage holes.',
+        'Add soil and a small plant, then attach string and hang the bottles.',
       ],
     ),
     _SeedProject(
       RecyclingProject(
-        title: 'Bottle Bird Feeder',
-        description:
-            'Make a simple bird feeder from a plastic bottle and hang it in your garden or balcony.',
-        imagePath: 'assets/images/bird_feeder.jpg',
-        projectType: ProjectType.recycling,
-        estimatedTimeMinutes: 25,
-        videoUrl: _youtube('DIY plastic bottle bird feeder'),
-      ),
-      {'Plastic Bottle': 1},
-      [
-        'Clean and dry the bottle.',
-        'Cut two small holes on opposite sides near the bottom.',
-        'Push a wooden spoon or stick through the holes as a perch.',
-        'Fill the bottle with bird seed, close it and hang it outside.',
-      ],
-    ),
-    _SeedProject(
-      RecyclingProject(
-        title: 'Cardboard Desk Organizer',
-        description:
-            'Build a desk organizer for pens and tools from a cardboard box and paper rolls.',
+        title: 'Desk Organizer',
+        description: 'Make a cardboard organizer for pencils and stationery.',
         imagePath: 'assets/images/desk_organizer.jpg',
         projectType: ProjectType.recycling,
-        estimatedTimeMinutes: 40,
-        videoUrl: _youtube('DIY cardboard desk organizer'),
+        estimatedTimeMinutes: 20,
+        videoUrl: 'https://www.youtube.com/watch?v=ogZyPG_6zto',
       ),
       {'Cardboard Box': 1, 'Toilet Paper Roll': 3},
       [
-        'Cut the cardboard box to make a low base.',
-        'Cut the paper rolls to different heights.',
-        'Glue the rolls inside the base to make compartments.',
-        'Decorate the organizer with paint or paper.',
+        'Cut the cardboard into a base and dividers.',
+        'Trim and glue the paper rolls inside as pen compartments.',
+        'Cover rough edges with paper and decorate the organizer.',
       ],
     ),
     _SeedProject(
       RecyclingProject(
-        title: 'Jar Candle Lantern',
-        description:
-            'Turn a used glass jar into a beautiful lantern for your room or garden.',
+        title: 'Upcycled Jar Lantern',
+        description: 'Decorate a glass jar with twine and battery-powered lights.',
         imagePath: 'assets/images/jar_lantern.jpg',
         projectType: ProjectType.artsAndCrafts,
         estimatedTimeMinutes: 30,
-        videoUrl: _youtube('DIY mason jar lantern'),
+        videoUrl: 'https://www.youtube.com/watch?v=G3LvvX1pLAk',
       ),
       {'Glass Jar': 1},
       [
-        'Clean the jar and remove the label.',
-        'Wrap rope or twine around the jar and secure it with glue.',
-        'Make a simple net or pattern with the rope for decoration.',
-        'Place a candle or LED lights inside the jar.',
+        'Wash and dry the jar.',
+        'Wrap twine around the outside and tie it securely.',
+        'Place a battery-powered LED string inside the jar.',
       ],
     ),
     _SeedProject(
       RecyclingProject(
-        title: 'No-Sew T-Shirt Tote Bag',
-        description:
-            'Turn an old T-shirt into a reusable shopping bag without sewing.',
-        imagePath: 'assets/images/tshirt_tote.jpg',
+        title: 'Upcycled Tote Bag',
+        description: 'Sew a reusable tote from an old pair of jeans.',
+        imagePath: 'assets/images/denim_tote.jpg',
+        projectType: ProjectType.reuse,
+        estimatedTimeMinutes: 60,
+        videoUrl: 'https://www.youtube.com/watch?v=u0pZnL9LVdQ',
+      ),
+      {'Old Jeans': 1},
+      [
+        'Cut two matching denim panels and two handle strips.',
+        'Sew the panels together along the sides and bottom.',
+        'Hem the top opening and sew the handles securely in place.',
+      ],
+    ),
+    _SeedProject(
+      RecyclingProject(
+        title: 'Decorative Lantern',
+        description: 'Make a cardboard house lantern with a battery-powered light.',
+        imagePath: 'assets/images/decorative_lantern.jpg',
+        projectType: ProjectType.artsAndCrafts,
+        estimatedTimeMinutes: 45,
+        videoUrl: 'https://www.youtube.com/watch?v=fzb4opVDjNs',
+      ),
+      {'Cardboard Box': 1},
+      [
+        'Draw and cut the house walls, roof and window openings.',
+        'Glue the walls together and attach the roof.',
+        'Place a battery-powered LED tea light inside the house.',
+      ],
+    ),
+    _SeedProject(
+      RecyclingProject(
+        title: 'Self-Watering Planter',
+        description: 'Make a planter with a reservoir from a plastic bottle.',
+        imagePath: 'assets/images/self_watering_planter.jpg',
         projectType: ProjectType.reuse,
         estimatedTimeMinutes: 20,
-        videoUrl: _youtube('no sew t-shirt tote bag'),
+        videoUrl: 'https://www.youtube.com/watch?v=4JCQ1q96HnQ',
       ),
-      {'Old T-Shirt': 1},
+      {'Plastic Bottle': 1},
       [
-        'Cut off the sleeves of the T-shirt.',
-        'Cut a wider neck opening to make the bag handles.',
-        'Cut short strips along the bottom edge.',
-        'Tie the front and back strips together to close the bottom.',
-      ],
-    ),
-    _SeedProject(
-      RecyclingProject(
-        title: 'Tin Can Herb Pots',
-        description:
-            'Reuse tin cans as small pots for growing herbs in the kitchen.',
-        imagePath: 'assets/images/tin_can_pots.jpg',
-        projectType: ProjectType.reuse,
-        estimatedTimeMinutes: 35,
-        videoUrl: _youtube('DIY tin can herb planters'),
-      ),
-      {'Tin Can': 3},
-      [
-        'Wash the cans and remove the labels carefully.',
-        'Make drainage holes in the bottom of each can.',
-        'Paint or decorate the outside of the cans.',
-        'Fill with soil and plant the herbs.',
-      ],
-    ),
-    _SeedProject(
-      RecyclingProject(
-        title: 'Paper Roll Pencil Holder',
-        description:
-            'Make a colorful pencil holder from empty toilet paper rolls.',
-        imagePath: 'assets/images/pencil_holder.jpg',
-        projectType: ProjectType.artsAndCrafts,
-        estimatedTimeMinutes: 25,
-        videoUrl: _youtube('toilet paper roll pencil holder DIY'),
-      ),
-      {'Toilet Paper Roll': 4, 'Cardboard Box': 1},
-      [
-        'Cut a square base from the cardboard box.',
-        'Paint or cover the paper rolls with colored paper.',
-        'Glue the rolls standing up on the base.',
-        'Let it dry, then add your pens and pencils.',
-      ],
-    ),
-    _SeedProject(
-      RecyclingProject(
-        title: 'Woven Newspaper Basket',
-        description:
-            'Roll and weave old newspapers into a strong storage basket.',
-        imagePath: 'assets/images/newspaper_basket.jpg',
-        projectType: ProjectType.artsAndCrafts,
-        estimatedTimeMinutes: 90,
-        videoUrl: _youtube('DIY newspaper basket weaving'),
-      ),
-      {'Newspaper': 20, 'Cardboard Box': 1},
-      [
-        'Roll the newspaper sheets tightly into thin tubes and glue the ends.',
-        'Cut a base from the cardboard and glue tubes around its edge.',
-        'Weave more tubes in and out of the standing tubes.',
-        'Fold the ends inside and coat the basket with glue or paint.',
+        'Wash and cut the bottle in half, then cover the cut edges with tape.',
+        'Thread a cloth wick through the bottle neck and invert the top into the bottom.',
+        'Add water to the reservoir and soil and a plant to the upper half.',
       ],
     ),
   ];
